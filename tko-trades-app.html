@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TKO Trades</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #f5f4f0;
+    --surface:  #ffffff;
+    --border:   rgba(0,0,0,0.1);
+    --border2:  rgba(0,0,0,0.18);
+    --text:     #1a1a1a;
+    --muted:    #6b6b6b;
+    --accent:   #1a1a1a;
+    --radius:   12px;
+    --radius-s: 8px;
+
+    --info-bg:    #e8f0fe; --info-text:    #1a56a0;
+    --warn-bg:    #fef3cd; --warn-text:    #92610a;
+    --ok-bg:      #d6f0e0; --ok-text:      #1a6636;
+    --danger-bg:  #fde8e8; --danger-text:  #9b1c1c;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  #app { max-width: 480px; margin: 0 auto; padding: 0 0 80px; min-height: 100vh; }
+
+  /* screens */
+  .screen { display: none; padding: 0 16px; }
+  .screen.active { display: block; }
+
+  /* topbar */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 0 -16px 16px;
+  }
+  .topbar-left { display: flex; flex-direction: column; gap: 1px; }
+  .topbar-title { font-size: 16px; font-weight: 600; }
+  .topbar-sub   { font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+  /* cards */
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 10px;
+  }
+  .card-tap { cursor: pointer; transition: border-color 0.15s; }
+  .card-tap:hover { border-color: var(--border2); }
+  .card-tap:active { background: #fafaf8; }
+
+  /* form */
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 5px;
+  }
+  input[type=text], input[type=password], input[type=tel],
+  input[type=number], input[type=email], select, textarea {
+    width: 100%;
+    font-family: inherit;
+    font-size: 15px;
+    padding: 10px 12px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--text);
+    margin-bottom: 14px;
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--text); }
+  textarea { height: 80px; resize: vertical; line-height: 1.5; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6b6b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 11px 20px;
+    border-radius: var(--radius-s);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 0.5px solid var(--border2);
+    background: var(--surface);
+    color: var(--text);
+    transition: all 0.15s;
+    -webkit-tap-highlight-color: transparent;
+    text-decoration: none;
+  }
+  .btn:hover  { background: var(--bg); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+  .btn-full { width: 100%; }
+  .btn-sm   { padding: 7px 14px; font-size: 13px; }
+  .btn-dark { background: var(--text); color: #fff; border-color: var(--text); }
+  .btn-dark:hover { background: #333; }
+  .btn-ok   { background: var(--ok-bg); color: var(--ok-text); border-color: rgba(26,102,54,0.2); }
+  .btn-ok:hover { background: #c0e8d0; }
+  .btn-danger { background: var(--danger-bg); color: var(--danger-text); border-color: rgba(155,28,28,0.2); }
+  .btn-danger:hover { background: #f9d5d5; }
+
+  /* badge */
+  .badge {
+    display: inline-block;
+    font-size: 11px; font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .b-assigned  { background: var(--info-bg);   color: var(--info-text); }
+  .b-progress  { background: var(--warn-bg);   color: var(--warn-text); }
+  .b-completed { background: var(--ok-bg);     color: var(--ok-text);   }
+
+  /* stats grid */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat  { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .stat-num { font-size: 26px; font-weight: 600; }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* tab bar */
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 1; min-width: max-content;
+    text-align: center;
+    padding: 8px 14px;
+    font-size: 13px; font-weight: 500;
+    border-radius: var(--radius-s);
+    border: 0.5px solid var(--border);
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--muted);
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .tab.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* job card */
+  .job-title  { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  .job-addr   { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .job-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+
+  /* detail rows */
+  .drow {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 9px 0;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 14px;
+  }
+  .drow:last-child { border-bottom: none; }
+  .drow-label { color: var(--muted); flex-shrink: 0; padding-right: 12px; }
+  .drow-val   { font-weight: 500; text-align: right; word-break: break-word; }
+
+  /* photo upload */
+  .photo-box {
+    border: 1.5px dashed var(--border2);
+    border-radius: var(--radius-s);
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    transition: all 0.15s;
+  }
+  .photo-box.done  { border-color: var(--ok-text); color: var(--ok-text); background: var(--ok-bg); border-style: solid; }
+  .photo-box:hover { border-color: var(--text); color: var(--text); }
+
+  /* section heading */
+  .section-head {
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin: 18px 0 8px;
+  }
+
+  /* empty state */
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+
+  /* error */
+  .err { font-size: 13px; color: var(--danger-text); text-align: center; margin-bottom: 10px; }
+
+  /* loader */
+  #loader {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; z-index: 100;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2.5px solid var(--border2);
+    border-top-color: var(--text);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* login */
+  #screen-login { padding-top: 60px; }
+  .login-logo { text-align: center; margin-bottom: 32px; }
+  .login-logo h1 { font-size: 28px; font-weight: 700; letter-spacing: -1px; }
+  .login-logo p  { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+  /* toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff;
+    padding: 10px 20px; border-radius: 20px;
+    font-size: 13px; font-weight: 500;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+    white-space: nowrap; z-index: 200;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ── CONFIG BANNER ── */
+  #config-banner {
+    background: var(--warn-bg);
+    border: 0.5px solid rgba(146,97,10,0.3);
+    border-radius: var(--radius-s);
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--warn-text);
+    margin-bottom: 14px;
+  }
+  #config-banner strong { display: block; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <div style="font-size:14px;color:#6b6b6b;">Loading TKO Trades…</div>
+</div>
+
+<div id="toast"></div>
+
+<div id="app">
+
+  <!-- ═══════════════ LOGIN ═══════════════ -->
+  <div id="screen-login" class="screen">
+    <div class="login-logo">
+      <h1>TKO Trades</h1>
+      <p>Field management system</p>
+    </div>
+    <div id="config-banner" style="display:none;">
+      <strong>Setup needed</strong>
+      Paste your Apps Script URL in the CONFIG section at the top of this file.
+    </div>
+    <div class="card">
+      <label class="field-label">Username</label>
+      <input type="text" id="li-user" placeholder="Enter username" autocomplete="username" />
+      <label class="field-label">Password</label>
+      <input type="password" id="li-pass" placeholder="Enter password" autocomplete="current-password" />
+      <div class="err" id="li-err"></div>
+      <button class="btn btn-dark btn-full" onclick="doLogin()">Sign in</button>
+    </div>
+    <div class="card" style="font-size:12px;color:var(--muted);text-align:center;padding:10px 14px;">
+      Powered by TKO Trades &amp; Google Sheets
+    </div>
+  </div>
+
+  <!-- ═══════════════ MANAGER ═══════════════ -->
+  <div id="screen-manager" class="screen">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-title">TKO Trades</div>
+        <div class="topbar-sub" id="mgr-sub">Manager</div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-sm" onclick="doLogout()">Sign out</button>
+      </div>
+    </div>
+
+    <div class="stats" id="mgr-stats"></div>
+
+    <div class="tabs">
+      <div class="tab active" id="t-jobs"    onclick="mgrTab('jobs')">Jobs</div>
+      <div class="tab"        id="t-workers" onclick="mgrTab('workers')">Workers</div>
+      <div class="tab"        id="t-new"     onclick="mgrTab('new')">+ New job</div>
+      <div class="tab"        id="t-addwkr"  onclick="mgrTab('addwkr')">+ Add worker</div>
+    </div>
+
+    <!-- Jobs list -->
+    <div id="p-jobs">
+      <div id="mgr-job-list"></div>
+    </div>
+
+    <!-- Workers list -->
+    <div id="p-workers" style="display:none;">
+      <div id="mgr-worker-list"></div>
+    </div>
+
+    <!-- New job form -->
+    <div id="p-new" style="display:none;">
+      <div class="card">
+        <label class="field-label">Client name</label>
+        <input type="text" id="nj-client" placeholder="e.g. Smith Residence" />
+        <label class="field-label">Phone</label>
+        <input type="tel" id="nj-phone" placeholder="+44 7700 000000" />
+        <label class="field-label">Address</label>
+        <input type="text" id="nj-addr" placeholder="Full address" />
+        <label class="field-label">Job description</label>
+        <textarea id="nj-desc" placeholder="What needs doing…"></textarea>
+        <label class="field-label">Assign to worker</label>
+        <select id="nj-worker"></select>
+        <label class="field-label">Job price (£)</label>
+        <input type="number" id="nj-price" placeholder="0" />
+        <label class="field-label">Worker pay (£)</label>
+        <input type="number" id="nj-pay" placeholder="0" />
+        <div class="err" id="nj-err"></div>
+        <button class="btn btn-dark btn-full" onclick="submitNewJob()">Create job</button>
+      </div>
+    </div>
+
+    <!-- Add worker form -->
+    <div id="p-addwkr" style="display:none;">
+      <div class="card">
+        <label class="field-label">Full name</label>
+        <input type="text" id="nw-name" placeholder="e.g. Jamie Clarke" />
+        <label class="field-label">Phone</label>
+        <input type="tel" id="nw-phone" placeholder="+44 7700 000000" />
+        <label class="field-label">Role</label>
+        <select id="nw-role">
+          <option value="Worker">Worker</option>
+          <option value="Manager">Manager</option>
+        </select>
+        <label class="field-label">Username (for login)</label>
+        <input type="text" id="nw-user" placeholder="e.g. jamie" />
+        <label class="field-label">Password</label>
+        <input type="text" id="nw-pass" placeholder="Choose a password" />
+        <div class="err" id="nw-err"></div>
+        <button class="btn btn-dark btn-full" onclick="submitNewWorker()">Add worker</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ WORKER ═══════════════ -->
+  <div id="screen-worker" class="screen">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-title" id="wkr-name">My Jobs</div>
+        <div class="topbar-sub">Worker view</div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-sm" onclick="doLogout()">Sign out</button>
+      </div>
+    </div>
+    <div id="worker-job-list"></div>
+  </div>
+
+  <!-- ═══════════════ JOB DETAIL ═══════════════ -->
+  <div id="screen-detail" class="screen">
+    <div class="topbar">
+      <button class="btn btn-sm" id="detail-back" onclick="goBack()">← Back</button>
+      <span id="detail-badge"></span>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// CONFIG — paste your Apps Script Web App URL here
+// ═══════════════════════════════════════════════
+const API_URL = 'https://script.google.com/macros/s/AKfycbwFeFijgHsKZj99pUDdbdWEZ6L1QP5kyvMxlFpW04dAtP9vKiDvU_iDFdxxjmYAB-Jc/exec';
+// Example: 'https://script.google.com/macros/s/AKfycb.../exec'
+// ═══════════════════════════════════════════════
+
+// ── State ─────────────────────────────────────
+let currentUser  = null;
+let allJobs      = [];
+let allWorkers   = [];
+let currentJobId = null;
+let backScreen   = null;
+// Photo state stored per-job-id (persists during session)
+const photoState = {};
+
+// ── Init ──────────────────────────────────────
+window.addEventListener('load', async () => {
+  if (!API_URL || API_URL === 'YOUR_APPS_SCRIPT_URL_HERE') {
+    document.getElementById('config-banner').style.display = 'block';
+    hideLoader();
+    showScreen('screen-login');
+    return;
+  }
+  const saved = sessionStorage.getItem('tko_user');
+  if (saved) {
+    currentUser = JSON.parse(saved);
+    await loadData();
+    if (currentUser.role === 'Manager') { loadManager(); }
+    else { loadWorker(); }
+  } else {
+    hideLoader();
+    showScreen('screen-login');
+  }
+});
+
+// ── Loader ─────────────────────────────────────
+function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+
+// ── Toast ──────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Screen ─────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── API helpers ────────────────────────────────
+async function apiGet(params) {
+  const url = new URL(API_URL);
+  Object.entries(params).forEach(([k,v]) => url.searchParams.set(k, v));
+  const res = await fetch(url.toString());
+  return res.json();
+}
+
+async function apiPost(body) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+// ── Auth ───────────────────────────────────────
+async function doLogin() {
+  const u = document.getElementById('li-user').value.trim();
+  const p = document.getElementById('li-pass').value;
+  document.getElementById('li-err').textContent = '';
+
+  if (!API_URL || API_URL === 'YOUR_APPS_SCRIPT_URL_HERE') {
+    document.getElementById('li-err').textContent = 'Add your Apps Script URL to the app config first.';
+    return;
+  }
+
+  document.getElementById('loader').style.display = 'flex';
+  try {
+    const res = await apiGet({ action: 'login', username: u, password: p });
+    if (!res.success) {
+      document.getElementById('li-err').textContent = res.error || 'Login failed.';
+      hideLoader();
+      return;
+    }
+    currentUser = res.user;
+    sessionStorage.setItem('tko_user', JSON.stringify(currentUser));
+    document.getElementById('li-user').value = '';
+    document.getElementById('li-pass').value = '';
+    await loadData();
+    if (currentUser.role === 'Manager') loadManager();
+    else loadWorker();
+  } catch(e) {
+    document.getElementById('li-err').textContent = 'Cannot reach server. Check URL.';
+    hideLoader();
+  }
+}
+
+function doLogout() {
+  currentUser = null;
+  sessionStorage.removeItem('tko_user');
+  showScreen('screen-login');
+}
+
+// ── Load all data ──────────────────────────────
+async function loadData() {
+  const [jobs, workers] = await Promise.all([
+    apiGet({ action: 'getJobs' }),
+    apiGet({ action: 'getWorkers' }),
+  ]);
+  allJobs    = Array.isArray(jobs)    ? jobs    : [];
+  allWorkers = Array.isArray(workers) ? workers : [];
+  hideLoader();
+}
+
+async function refreshData() {
+  const [jobs, workers] = await Promise.all([
+    apiGet({ action: 'getJobs' }),
+    apiGet({ action: 'getWorkers' }),
+  ]);
+  allJobs    = Array.isArray(jobs)    ? jobs    : [];
+  allWorkers = Array.isArray(workers) ? workers : [];
+}
+
+// ── Helpers ─────────────────────────────────────
+function workerName(id) {
+  const w = allWorkers.find(x => x.WorkerID === id);
+  return w ? w.Name : id;
+}
+
+function badgeHtml(status) {
+  const cls = status === 'Assigned'   ? 'b-assigned'
+            : status === 'In Progress' ? 'b-progress'
+            : 'b-completed';
+  return `<span class="badge ${cls}">${status}</span>`;
+}
+
+function nowTime() {
+  const d = new Date();
+  return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+}
+
+function todayDate() {
+  return new Date().toLocaleDateString('en-GB');
+}
+
+// ── MANAGER ─────────────────────────────────────
+function loadManager() {
+  showScreen('screen-manager');
+  document.getElementById('mgr-sub').textContent = currentUser.name;
+  renderMgrStats();
+  mgrTab('jobs');
+  populateWorkerDropdown();
+}
+
+function renderMgrStats() {
+  const total    = allJobs.length;
+  const done     = allJobs.filter(j => j.Status === 'Completed').length;
+  const revenue  = allJobs.filter(j => j.Status === 'Completed').reduce((s,j) => s + (parseFloat(j.Price)||0), 0);
+  const costs    = allJobs.filter(j => j.Status === 'Completed').reduce((s,j) => s + (parseFloat(j.WorkerPay)||0), 0);
+  document.getElementById('mgr-stats').innerHTML = `
+    <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">Total jobs</div></div>
+    <div class="stat"><div class="stat-num">${done}</div><div class="stat-label">Completed</div></div>
+    <div class="stat"><div class="stat-num">£${revenue.toFixed(0)}</div><div class="stat-label">Revenue</div></div>
+    <div class="stat"><div class="stat-num">£${(revenue-costs).toFixed(0)}</div><div class="stat-label">Profit</div></div>
+  `;
+}
+
+function mgrTab(tab) {
+  ['jobs','workers','new','addwkr'].forEach(t => {
+    document.getElementById('t-' + t).classList.toggle('active', t === tab);
+  });
+  document.getElementById('p-jobs').style.display    = tab === 'jobs'    ? 'block' : 'none';
+  document.getElementById('p-workers').style.display = tab === 'workers' ? 'block' : 'none';
+  document.getElementById('p-new').style.display     = tab === 'new'     ? 'block' : 'none';
+  document.getElementById('p-addwkr').style.display  = tab === 'addwkr'  ? 'block' : 'none';
+  if (tab === 'jobs')    renderMgrJobs();
+  if (tab === 'workers') renderMgrWorkers();
+}
+
+function renderMgrJobs() {
+  const list = document.getElementById('mgr-job-list');
+  if (!allJobs.length) { list.innerHTML = '<div class="empty">No jobs yet. Create one.</div>'; return; }
+
+  // Sort: active first, then by status
+  const order = { 'In Progress': 0, 'Assigned': 1, 'Completed': 2 };
+  const sorted = [...allJobs].sort((a,b) => (order[a.Status]||2) - (order[b.Status]||2));
+
+  list.innerHTML = sorted.map(j => `
+    <div class="card card-tap" onclick="openJob('${j.JobID}','manager')">
+      <div class="job-title">${j.ClientName}</div>
+      <div class="job-addr">${j.Address}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">${(j.JobDesc||'').slice(0,70)}${(j.JobDesc||'').length>70?'…':''}</div>
+      <div class="job-footer">
+        <span style="font-size:12px;color:var(--muted);">${workerName(j.WorkerID)}</span>
+        ${badgeHtml(j.Status)}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderMgrWorkers() {
+  const workers = allWorkers.filter(w => w.Active === 'TRUE' || w.Active === true);
+  document.getElementById('mgr-worker-list').innerHTML = workers.map(w => {
+    const myJobs = allJobs.filter(j => j.WorkerID === w.WorkerID);
+    const done   = myJobs.filter(j => j.Status === 'Completed').length;
+    const earned = myJobs.filter(j => j.Status === 'Completed').reduce((s,j) => s+(parseFloat(j.WorkerPay)||0), 0);
+    return `<div class="card">
+      <div style="font-size:15px;font-weight:600;margin-bottom:4px;">${w.Name}</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Login: <strong>${w.Username}</strong> · ${w.Role}</div>
+      <div style="font-size:13px;">${myJobs.length} jobs assigned · ${done} completed · £${earned} earned</div>
+    </div>`;
+  }).join('') || '<div class="empty">No workers yet.</div>';
+}
+
+function populateWorkerDropdown() {
+  const workers = allWorkers.filter(w => w.Role === 'Worker' && (w.Active === 'TRUE' || w.Active === true));
+  document.getElementById('nj-worker').innerHTML = workers.map(w =>
+    `<option value="${w.WorkerID}">${w.Name}</option>`
+  ).join('');
+}
+
+async function submitNewJob() {
+  const client = document.getElementById('nj-client').value.trim();
+  const addr   = document.getElementById('nj-addr').value.trim();
+  const desc   = document.getElementById('nj-desc').value.trim();
+  const worker = document.getElementById('nj-worker').value;
+  const price  = document.getElementById('nj-price').value;
+  const pay    = document.getElementById('nj-pay').value;
+  const phone  = document.getElementById('nj-phone').value.trim();
+  const err    = document.getElementById('nj-err');
+
+  if (!client || !addr || !desc) { err.textContent = 'Please fill in client, address and description.'; return; }
+  err.textContent = '';
+
+  document.getElementById('loader').style.display = 'flex';
+  const res = await apiPost({ action: 'addJob', data: {
+    ClientName: client, Phone: phone, Address: addr,
+    JobDesc: desc, WorkerID: worker,
+    Price: price, WorkerPay: pay,
+  }});
+  if (res.success) {
+    ['nj-client','nj-phone','nj-addr','nj-desc','nj-price','nj-pay'].forEach(id => document.getElementById(id).value = '');
+    await refreshData();
+    renderMgrStats();
+    mgrTab('jobs');
+    toast('Job created');
+  } else {
+    err.textContent = res.error || 'Failed to create job.';
+  }
+  hideLoader();
+}
+
+async function submitNewWorker() {
+  const name  = document.getElementById('nw-name').value.trim();
+  const phone = document.getElementById('nw-phone').value.trim();
+  const role  = document.getElementById('nw-role').value;
+  const user  = document.getElementById('nw-user').value.trim();
+  const pass  = document.getElementById('nw-pass').value.trim();
+  const err   = document.getElementById('nw-err');
+
+  if (!name || !user || !pass) { err.textContent = 'Name, username and password are required.'; return; }
+  err.textContent = '';
+
+  document.getElementById('loader').style.display = 'flex';
+  const res = await apiPost({ action: 'addWorker', data: { Name: name, Phone: phone, Role: role, Username: user, Password: pass }});
+  if (res.success) {
+    ['nw-name','nw-phone','nw-user','nw-pass'].forEach(id => document.getElementById(id).value = '');
+    await refreshData();
+    populateWorkerDropdown();
+    mgrTab('workers');
+    toast('Worker added');
+  } else {
+    err.textContent = res.error || 'Failed to add worker.';
+  }
+  hideLoader();
+}
+
+// ── WORKER ─────────────────────────────────────
+function loadWorker() {
+  showScreen('screen-worker');
+  document.getElementById('wkr-name').textContent = currentUser.name;
+  renderWorkerJobs();
+}
+
+function renderWorkerJobs() {
+  const myActive = allJobs.filter(j => j.WorkerID === currentUser.id && j.Status !== 'Completed');
+  const myDone   = allJobs.filter(j => j.WorkerID === currentUser.id && j.Status === 'Completed');
+  let html = '';
+
+  if (!myActive.length && !myDone.length) {
+    html = '<div class="empty">No jobs assigned to you yet.</div>';
+  } else {
+    if (myActive.length) {
+      html += `<div class="section-head">Active jobs</div>`;
+      html += myActive.map(j => `
+        <div class="card card-tap" onclick="openJob('${j.JobID}','worker')">
+          <div class="job-title">${j.ClientName}</div>
+          <div class="job-addr">${j.Address}</div>
+          <div class="job-footer">${badgeHtml(j.Status)} <span style="font-size:12px;color:var(--muted);">Tap to open →</span></div>
+        </div>
+      `).join('');
+    }
+    if (myDone.length) {
+      html += `<div class="section-head">Completed</div>`;
+      html += myDone.map(j => `
+        <div class="card" style="opacity:0.65;">
+          <div class="job-title">${j.ClientName}</div>
+          <div class="job-addr">${j.CompletedDate || ''}</div>
+          <div style="margin-top:6px;">${badgeHtml(j.Status)}</div>
+        </div>
+      `).join('');
+    }
+  }
+  document.getElementById('worker-job-list').innerHTML = html;
+}
+
+// ── JOB DETAIL ─────────────────────────────────
+function openJob(id, from) {
+  currentJobId = id;
+  backScreen   = from;
+  if (!photoState[id]) photoState[id] = { before: false, after: false };
+  renderDetail();
+  showScreen('screen-detail');
+}
+
+function goBack() {
+  if (backScreen === 'manager') loadManager();
+  else loadWorker();
+}
+
+function renderDetail() {
+  const j = allJobs.find(x => x.JobID === currentJobId);
+  if (!j) return;
+
+  const ps = photoState[j.JobID];
+  const isManager  = currentUser.role === 'Manager';
+  const isAssigned = j.Status === 'Assigned';
+  const isProgress = j.Status === 'In Progress';
+  const isDone     = j.Status === 'Completed';
+
+  document.getElementById('detail-badge').innerHTML = badgeHtml(j.Status);
+
+  const profitRow = isManager
+    ? `<div class="drow"><span class="drow-label">Profit</span><span class="drow-val">£${((parseFloat(j.Price)||0) - (parseFloat(j.WorkerPay)||0)).toFixed(0)}</span></div>`
+    : '';
+  const workerRow = isManager
+    ? `<div class="drow"><span class="drow-label">Worker</span><span class="drow-val">${workerName(j.WorkerID)}</span></div>`
+    : '';
+
+  let actionHtml = '';
+  if (isAssigned && !isManager) {
+    const canStart = ps.before;
+    actionHtml = `
+      <div class="section-head">Before photos</div>
+      <div class="photo-box ${ps.before?'done':''}" onclick="togglePhoto('before')">
+        ${ps.before ? '✓ Before photo logged' : '+ Tap to log before photo'}
+      </div>
+      <button class="btn btn-dark btn-full" ${canStart?'':'disabled'} onclick="doStartJob()">Start job</button>
+      ${!canStart ? '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:6px;">Log before photo first</div>' : ''}
+    `;
+  } else if (isProgress && !isManager) {
+    const canComplete = ps.after;
+    actionHtml = `
+      <div class="section-head">After photos</div>
+      <div class="photo-box ${ps.after?'done':''}" onclick="togglePhoto('after')">
+        ${ps.after ? '✓ After photo logged' : '+ Tap to log after photo'}
+      </div>
+      <label class="field-label" style="margin-top:8px;">Notes (optional)</label>
+      <textarea id="job-notes" placeholder="Any notes about this job…">${j.Notes||''}</textarea>
+      <button class="btn btn-ok btn-full" ${canComplete?'':'disabled'} onclick="doCompleteJob()">Mark as complete</button>
+      ${!canComplete ? '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:6px;">Log after photo first</div>' : ''}
+    `;
+  } else if (isDone) {
+    actionHtml = `<div style="text-align:center;padding:14px 0;font-size:14px;color:var(--ok-text);font-weight:500;">Completed on ${j.CompletedDate||'—'}</div>`;
+  } else if (isManager && !isDone) {
+    actionHtml = `
+      <button class="btn btn-danger btn-full" onclick="doDeleteJob()">Delete job</button>
+    `;
+  }
+
+  document.getElementById('detail-body').innerHTML = `
+    <div class="card">
+      <div style="font-size:18px;font-weight:700;margin-bottom:10px;">${j.ClientName}</div>
+      <div class="drow"><span class="drow-label">Address</span><span class="drow-val">${j.Address}</span></div>
+      ${j.Phone ? `<div class="drow"><span class="drow-label">Phone</span><span class="drow-val">${j.Phone}</span></div>` : ''}
+      <div class="drow"><span class="drow-label">Task</span><span class="drow-val">${j.JobDesc}</span></div>
+      ${workerRow}
+      ${j.StartTime ? `<div class="drow"><span class="drow-label">Started</span><span class="drow-val">${j.StartTime}</span></div>` : ''}
+      ${j.EndTime   ? `<div class="drow"><span class="drow-label">Finished</span><span class="drow-val">${j.EndTime}</span></div>` : ''}
+      <div class="drow"><span class="drow-label">${isManager?'Job price':'Your pay'}</span><span class="drow-val">£${isManager?(parseFloat(j.Price)||0).toFixed(0):(parseFloat(j.WorkerPay)||0).toFixed(0)}</span></div>
+      ${isManager ? `<div class="drow"><span class="drow-label">Worker pay</span><span class="drow-val">£${(parseFloat(j.WorkerPay)||0).toFixed(0)}</span></div>` : ''}
+      ${profitRow}
+      ${j.Notes ? `<div class="drow"><span class="drow-label">Notes</span><span class="drow-val">${j.Notes}</span></div>` : ''}
+    </div>
+    ${actionHtml ? `<div class="card">${actionHtml}</div>` : ''}
+  `;
+}
+
+function togglePhoto(type) {
+  const ps = photoState[currentJobId];
+  if (type === 'before') ps.before = !ps.before;
+  else ps.after = !ps.after;
+  renderDetail();
+}
+
+async function doStartJob() {
+  const j = allJobs.find(x => x.JobID === currentJobId);
+  if (!j || !photoState[j.JobID].before) return;
+  document.getElementById('loader').style.display = 'flex';
+  const res = await apiPost({ action: 'updateJob', id: j.JobID, data: {
+    Status:       'In Progress',
+    StartTime:    nowTime(),
+    BeforePhotos: 'Logged',
+  }});
+  if (res.success) {
+    await refreshData();
+    renderDetail();
+    renderWorkerJobs();
+    toast('Job started');
+  }
+  hideLoader();
+}
+
+async function doCompleteJob() {
+  const j = allJobs.find(x => x.JobID === currentJobId);
+  if (!j || !photoState[j.JobID].after) return;
+  const notes = document.getElementById('job-notes');
+  document.getElementById('loader').style.display = 'flex';
+  const res = await apiPost({ action: 'updateJob', id: j.JobID, data: {
+    Status:        'Completed',
+    EndTime:       nowTime(),
+    CompletedDate: todayDate(),
+    AfterPhotos:   'Logged',
+    Notes:         notes ? notes.value : '',
+  }});
+  if (res.success) {
+    await refreshData();
+    renderDetail();
+    renderWorkerJobs();
+    toast('Job completed!');
+  }
+  hideLoader();
+}
+
+async function doDeleteJob() {
+  if (!confirm('Delete this job? This cannot be undone.')) return;
+  document.getElementById('loader').style.display = 'flex';
+  const res = await apiPost({ action: 'deleteJob', id: currentJobId });
+  if (res.success) {
+    await refreshData();
+    renderMgrStats();
+    goBack();
+    toast('Job deleted');
+  }
+  hideLoader();
+}
+
+// ── Enter key on login ──────────────────────────
+document.getElementById('li-pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+</script>
+</body>
+</html>
